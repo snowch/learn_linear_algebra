@@ -9,3 +9,24 @@ Restart requires every open window to acknowledge a durable, read-back-verified 
 Publication verifies the downloaded artifact, retains immutable releases and legacy aliases for open pages, and excludes the deployment marker from the promised offline files. Scope is this course's Pages path; Linear Algebra V2 does not cache the original book.
 
 Tests cover cold offline startup and unvisited lessons, real Python, edited code, saved output, interruption/resumption, A→B updates, two-window busy/storage vetoes, repair, removal, path isolation and publication integrity. Browser checks do not prove learning effectiveness or physical-device storage retention.
+
+## Permanent compact header indicator
+
+The existing **Offline** action remains a single-line label and a 24px
+icon, with at least a 48px target. Match the Pico reference: a lower-right
+15px circular badge, 2px surface border, 11px glyph, offset −5px/−3px.
+Use a green tick (#176b5b) only for verified current offline readiness;
+blue activity (#175cd3) for real preparation, verification or transfer;
+grey dash (#52616b) for a copy not yet saved; red exclamation (#b42318)
+for unavailable offline access, terminal download failure or a copy needing
+repair; amber pause (#946200) for a genuinely interrupted, resumable transfer.
+An explicitly cancelled first download is not a runtime failure. The separate
+existing upper-right update dot reports update availability without
+overwriting the current-copy status. An online freshness-check failure,
+ordinary Python error, successful run or execution stop does not change
+offline readiness. Actual program state and recovery stay in the experiment.
+Keep the same button action and accessible name, with a polite status
+announcement and the detailed native dialog. Shapes supplement colour;
+activity stays static under reduced motion. Do not introduce a header
+runner where no runner control exists. Verify real save, interruption,
+failure, recovery, keyboard and narrow-theme layouts in browser tests.

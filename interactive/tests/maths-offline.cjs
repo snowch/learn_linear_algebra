@@ -127,31 +127,36 @@ const config = {
     let p = await open();
     p.on("pageerror", (e) => errors.push(e.message));
     await visit(p, "");
-    assert.equal(await p.locator("#app-status-open svg:visible").count(), 1);
+    await expect(p.locator("#app-status-open [data-badge='neutral']")).toBeVisible();
+    assert.equal(await p.locator("#app-status-open svg:visible").count(), 2);
     assert.equal(
       await p.locator("#app-status-open").getAttribute("aria-label"),
       "App status and offline access",
     );
-    for (const width of [320, 390, 820, 1440]) {
+    for (const width of [320, 360, 390, 820, 1440]) {
       await p.setViewportSize({ width, height: 920 });
-      assert(
-        await p.evaluate(
-          () => document.documentElement.scrollWidth <= innerWidth,
-        ),
-        width + " existing layout",
-      );
-      await p.locator("#app-status-open").click();
-      assert(
-        await p
-          .locator("#app-status-dialog")
-          .evaluate((n) => n.matches(":modal")),
-      );
-      await p.keyboard.press("Escape");
-      assert(
-        await p
-          .locator("#app-status-open")
-          .evaluate((n) => n === document.activeElement),
-      );
+      for (const theme of ["light", "dark"]) {
+        if (await p.locator("html").getAttribute("data-theme") !== theme)
+          await p.locator('[data-header-action="theme"]').click();
+        const offline = p.locator("#app-status-open");
+        await expect(offline.locator("[data-badge='neutral']")).toBeVisible();
+        await expect(offline.locator(".lab-header-label")).toHaveText("Offline");
+        const geometry = await offline.evaluate(n => {
+          const b = n.getBoundingClientRect(), c = n.querySelector(".lab-header-label");
+          const css = getComputedStyle(n.querySelector("[data-badge='neutral']"));
+          return [document.documentElement.scrollWidth <= innerWidth,
+            b.width >= 48 && b.height >= 48 && b.x >= 0 && b.right <= innerWidth,
+            c.getClientRects().length, css.width, css.height, css.right, css.bottom, css.borderTopWidth];
+        });
+        assert.deepEqual(geometry, [true, true, 1, "15px", "15px", "-5px", "-3px", "2px"]);
+        await fs.mkdir("test-results", { recursive: true });
+        await p.locator(".topbar").screenshot({ path: `test-results/compact-header-${width}-${theme}.png` });
+        await offline.focus();
+        await p.keyboard.press("Enter");
+        assert(await p.locator("#app-status-dialog").evaluate(n => n.matches(":modal")));
+        await p.keyboard.press("Escape");
+        await expect(offline).toBeFocused();
+      }
     }
     await p.locator("#app-status-open").click();
     await expect(p.locator("#download-update")).toHaveText(
@@ -163,6 +168,7 @@ const config = {
       "Downloaded and ready to use offline",
       { timeout: 240000 },
     );
+    await expect(p.locator("#app-status-open [data-badge='saved']")).toBeVisible();
     await context.close();
     context = null;
     server.closeAllConnections();
@@ -174,6 +180,7 @@ const config = {
     const code = config.code + '\nprint("OFFLINE", 6 * 7)\n',
       output = await run(p, code);
     assert.match(output, /OFFLINE 42/);
+    await expect(p.locator("#app-status-open [data-badge='saved']")).toBeVisible();
     const edited = code.replace("6 * 7", "6 * 8");
     assert.match(await run(p, edited), /OFFLINE 48/);
     await snapshot(p);
