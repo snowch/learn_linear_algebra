@@ -15,11 +15,11 @@ Tests cover cold offline startup and unvisited lessons, real Python, edited code
 The existing **Offline** action remains a single-line label and a 24px
 icon, with at least a 48px target. Match the Pico reference: a lower-right
 15px circular badge, 2px surface border, 11px glyph, offset −5px/−3px.
-Use a green tick (#176b5b) only for verified current offline readiness;
+Use a green tick (#176b5b) only for a verified saved offline copy (current or earlier version) or a verified consented update ready after restart;
 blue activity (#175cd3) for real preparation, verification or transfer;
 grey dash (#52616b) for a copy not yet saved; red exclamation (#b42318)
 for unavailable offline access, terminal download failure or a copy needing
-repair; amber pause (#946200) for a genuinely interrupted, resumable transfer.
+repair; amber pause (#946200) for a genuinely interrupted, resumable transfer only when no verified offline copy remains.
 An explicitly cancelled first download is not a runtime failure. The separate
 existing upper-right update dot reports update availability without
 overwriting the current-copy status. An online freshness-check failure,
@@ -30,3 +30,11 @@ announcement and the detailed native dialog. Shapes supplement colour;
 activity stays static under reduced motion. Do not introduce a header
 runner where no runner control exists. Verify real save, interruption,
 failure, recovery, keyboard and narrow-theme layouts in browser tests.
+
+A verified earlier copy is still ready while a different online release is
+open, including when the new transfer is paused or fails verification. The
+green badge and accessible announcement identify that earlier copy; the
+existing dialog retains the error and recovery details. A prepared, verified
+update with offline consent is ready after restart and labelled accordingly.
+Blue still represents active transfer/verification; a paused update with a
+verified copy keeps green and announces the pause separately.

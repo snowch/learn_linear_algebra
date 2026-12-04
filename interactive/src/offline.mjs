@@ -195,13 +195,24 @@ function render() {
     $("app-status-error").dataset.source === "download-start" &&
     $("app-status-error").textContent
   ));
+  // A failed or paused transfer of another version does not invalidate a
+  // verified copy. A prepared, consented update is ready after restart.
+  const verifiedCopy = downloaded
+    ? "current"
+    : otherCourseDownloaded
+      ? "other"
+      : snapshot.pendingReady && snapshot.pendingSaved
+        ? "pending"
+        : "none";
+  header.dataset.offlineCopy = verifiedCopy;
+  header.dataset.offlineTransferPaused = String(requested && !active && !cancelling);
   header.dataset.offlineState = active || cancelling || restarting || checkingCopy ||
       (supported && connecting && !connected)
     ? "busy"
-    : requested
-      ? "paused"
-      : downloaded
-        ? "saved"
+    : verifiedCopy !== "none"
+      ? "saved"
+      : requested
+        ? "paused"
         : unavailable || repair || failedDownload
           ? "unavailable"
           : "neutral";

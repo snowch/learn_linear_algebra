@@ -79,6 +79,8 @@ async function updates() {
     releaseSlow,
     failWorker = true,
     corruptSave = false,
+    corruptUpdate = false,
+    failFirst = false,
     failUpdate = false,
     outage = false,
     controlStarted = false,
@@ -134,8 +136,14 @@ async function updates() {
           await new Promise(resolve => { releaseControl = resolve; });
         }
         if (!name.endsWith("assets/transfer-fixture.txt")) return false;
-        if (corruptSave && name.includes(releases.a.id)) {
-          const original = await fs.readFile(path.join(roots.a, "assets/transfer-fixture.txt"));
+        if (failFirst && name.includes(releases.a.id)) {
+          res.writeHead(503).end("First download temporarily unavailable");
+          return true;
+        }
+        const corruptVersion = corruptSave && name.includes(releases.a.id)
+          ? "a" : corruptUpdate && name.includes(releases.b.id) ? "b" : null;
+        if (corruptVersion) {
+          const original = await fs.readFile(path.join(roots[corruptVersion], "assets/transfer-fixture.txt"));
           res.writeHead(200, { "Content-Length": original.length });
           res.end(Buffer.alloc(original.length, 120));
           return true;
@@ -215,6 +223,32 @@ async function updates() {
     await q.goto(base + "#two");
     await q.locator("#source").fill("Second window note");
     phase = "b";
+    const newer = await context.newPage();
+    await newer.goto(base + "#new-online");
+    await expect(newer.locator("body")).toHaveAttribute("data-version", "b");
+    await newer.locator("#app-status-open").click();
+    await expect(newer.locator("#download-update")).toBeEnabled({ timeout: 30000 });
+    await expect(newer.locator("#offline-status")).toContainText("A different version is saved and ready to use offline.");
+    await expect(newer.locator("#app-status-open [data-badge='saved']")).toBeVisible();
+    await expect(newer.locator("#offline-header-status")).toContainText("A different version is saved and ready to use offline.");
+    corruptUpdate = true;
+    await newer.locator("#download-update").click();
+    await expect(newer.locator("#app-status-error")).toContainText(/match the release/, { timeout: 30000 });
+    await expect(newer.locator("#app-status-open [data-badge='saved']")).toBeVisible({ timeout: 30000 });
+    await expect(newer.locator("#offline-header-status")).toContainText("A different version is saved and ready to use offline.");
+    await newer.screenshot({ path: "test-results/compact-offline-older-copy-failed-update.png" });
+    outage = true;
+    await context.setOffline(true);
+    const earlier = await context.newPage();
+    await earlier.goto(base + "#earlier-offline");
+    await expect(earlier.locator("body")).toHaveAttribute("data-version", "a");
+    await expect(earlier.locator("#app-status-open [data-badge='saved']")).toBeVisible();
+    await earlier.close();
+    await newer.close();
+    corruptUpdate = false;
+    outage = false;
+    await context.setOffline(false);
+    console.log("PASS verified earlier copy remains green after new-release hash failure and real offline visit");
     failUpdate = true;
     await p.locator("#app-status-open").click();
     await p.locator("#app-status-details").evaluate((n) => (n.open = true));
@@ -232,9 +266,9 @@ async function updates() {
     await expect(p.locator("#restart-update")).toBeHidden();
     outage = true;
     await context.setOffline(true);
-    await expect(badge("paused")).toBeVisible({ timeout: 30000 });
-    await expect(announcement).toHaveText(/Offline download paused/);
-    await p.screenshot({ path: "test-results/compact-offline-paused.png" });
+    await expect(badge("saved")).toBeVisible({ timeout: 30000 });
+    await expect(announcement).toHaveText(/Verified offline copy ready.*Offline download paused/);
+    await p.screenshot({ path: "test-results/compact-offline-paused-update-ready.png" });
     await saveAndReload(q);
     await expect(q.locator("body")).toHaveAttribute("data-version", "a");
     await expect(q.locator("#source")).toHaveValue("Second window note");
@@ -279,7 +313,7 @@ async function updates() {
     await p.reload();
     await expect(p.locator("body")).toHaveAttribute("data-version", "b");
     phase = "a";
-    corruptSave = true;
+    failFirst = true;
     const fresh = await browser.newContext();
     try {
       const f = await fresh.newPage();
@@ -287,16 +321,49 @@ async function updates() {
       await f.locator("#app-status-open").click();
       await expect(f.locator("#download-update")).toBeEnabled({ timeout: 30000 });
       await f.locator("#download-update").click();
+      await expect(f.locator("#app-status-error")).toContainText(/paused|unavailable|interrupted/i, { timeout: 30000 });
+      await fresh.setOffline(true);
+      await expect(f.locator("#app-status-open [data-badge='paused']")).toBeVisible({ timeout: 30000 });
+      await expect(f.locator("#offline-header-status")).toContainText("Offline download paused.");
+      await f.screenshot({ path: "test-results/compact-offline-paused.png" });
+      failFirst = false;
+      corruptSave = true;
+      await fresh.setOffline(false);
       await expect(f.locator("#app-status-error")).toContainText(/match the release/, { timeout: 30000 });
       await expect(f.locator("#app-status-open [data-badge='unavailable']")).toBeVisible({ timeout: 30000 });
       await f.screenshot({ path: "test-results/compact-offline-hash-mismatch.png" });
       corruptSave = false;
+      // The reconnect event can race an aborted release metadata check.
+      // Use the existing explicit check action, then retry the actual save.
+      await f.locator("#app-status-details").evaluate(n => (n.open = true));
+      await f.locator("#check-update").click();
+      await expect(f.locator("#download-update")).toBeVisible({ timeout: 30000 });
       await expect(f.locator("#download-update")).toBeEnabled();
       await f.locator("#download-update").click();
       await expect(f.locator("#app-status-open [data-badge='saved']")).toBeVisible({ timeout: 30000 });
       console.log("PASS first-save real hash mismatch unavailable and verified retry");
     } finally {
       await fresh.close();
+    }
+    phase = "a";
+    const pendingContext = await browser.newContext();
+    try {
+      const pendingPage = await pendingContext.newPage();
+      await pendingPage.goto(base + "#pending");
+      await expect(pendingPage.locator("body")).toHaveAttribute("data-version", "a");
+      await expect(pendingPage.locator("#app-status-open [data-badge='neutral']")).toBeVisible({ timeout: 30000 });
+      phase = "b";
+      await pendingPage.locator("#app-status-open").click();
+      await expect(pendingPage.locator("#download-update")).toBeEnabled({ timeout: 30000 });
+      await expect(pendingPage.locator("#app-status-open [data-badge='update']")).toBeVisible();
+      await pendingPage.locator("#download-update").click();
+      await expect(pendingPage.locator("#restart-update")).toBeVisible({ timeout: 30000 });
+      await expect(pendingPage.locator("#app-status-open [data-badge='saved']")).toBeVisible();
+      await expect(pendingPage.locator("#offline-header-status")).toContainText("Verified offline copy ready after restarting.");
+      await pendingPage.screenshot({ path: "test-results/compact-offline-pending-ready.png" });
+      console.log("PASS consented verified pending copy is ready after restart");
+    } finally {
+      await pendingContext.close();
     }
     console.log(
       "PASS cancelled/resumed verified save, failed update preserves usable previous copy, actual two-release worker protocol; active-experiment and storage veto; atomic all-window restart; independent notes, results and disclosures restored; updated release opens offline.",

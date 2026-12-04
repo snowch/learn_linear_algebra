@@ -208,7 +208,17 @@ export function mountHeaderControls({ statusOnly = false } = {}) {
         announcement.setAttribute("role", "status");
         offline.after(announcement);
       }
-      const message = (statusText[state] || "") + (update ? " Course update available." : "");
+      const savedCopyText = {
+        current: statusText.saved,
+        other: "A different version is saved and ready to use offline.",
+        pending: "Verified offline copy ready after restarting.",
+      };
+      const copyText = state === "saved"
+        ? savedCopyText[offline.dataset.offlineCopy] || statusText.saved
+        : statusText[state] || "";
+      const paused = state === "saved" && offline.dataset.offlineTransferPaused === "true";
+      const message = copyText + (paused ? " Offline download paused." : "") +
+        (update ? " Course update available." : "");
       if (announcement.textContent !== message) announcement.textContent = message;
       set(offline, "aria-describedby", "offline-header-status app-status-summary offline-status");
     }
@@ -240,7 +250,7 @@ export function mountHeaderControls({ statusOnly = false } = {}) {
       childList: true,
       characterData: true,
       attributes: true,
-      attributeFilter: ["data-offline-state", "data-offline-update", "aria-label", "title"],
+      attributeFilter: ["data-offline-state", "data-offline-update", "data-offline-copy", "data-offline-transfer-paused", "aria-label", "title"],
     });
   observer.observe(root, {
     attributes: true,

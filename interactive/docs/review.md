@@ -39,3 +39,12 @@ update, ready status, geometry at 320/360/390/820/1440px in both themes,
 reduced motion and keyboard operation. See offline-update-design.md for the
 permanent guideline. These functional checks do not establish learning
 effectiveness.
+
+### Prior-version readiness correction
+
+Real two-release verification keeps the earlier offline copy ready while the
+new online version fails byte verification or its update transfer pauses.
+The accessible status identifies which version remains usable. A fresh
+first-save interruption shows amber; terminal hash mismatch without a
+verified copy shows red; a genuine retry returns green. Existing execution
+and saved-work controls remain unchanged.
