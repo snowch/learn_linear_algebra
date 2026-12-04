@@ -188,7 +188,35 @@ function render() {
     status = "Couldn’t verify the offline copy";
   // Keep the existing update/offline status slots for older pinned clients,
   // but expose one message under Course status in the current interface.
-  $("app-status-open").dataset.offlineState = transferring ? "busy" : (available || relevantPending || ready) ? "update" : downloaded && !(typeof checkingCopy !== "undefined" && checkingCopy) ? "saved" : "none";
+  // Offline readiness is independent of online version freshness and Python
+  // execution. An offered update must not hide a verified current copy.
+  const header = $("app-status-open");
+  const failedDownload = Boolean(job?.error || (
+    $("app-status-error").dataset.source === "download-start" &&
+    $("app-status-error").textContent
+  ));
+  // A failed or paused transfer of another version does not invalidate a
+  // verified copy. A prepared, consented update is ready after restart.
+  const verifiedCopy = downloaded
+    ? "current"
+    : otherCourseDownloaded
+      ? "other"
+      : snapshot.pendingReady && snapshot.pendingSaved
+        ? "pending"
+        : "none";
+  header.dataset.offlineCopy = verifiedCopy;
+  header.dataset.offlineTransferPaused = String(requested && !active && !cancelling);
+  header.dataset.offlineState = active || cancelling || restarting || checkingCopy ||
+      (supported && connecting && !connected)
+    ? "busy"
+    : verifiedCopy !== "none"
+      ? "saved"
+      : requested
+        ? "paused"
+        : unavailable || repair || failedDownload
+          ? "unavailable"
+          : "neutral";
+  header.dataset.offlineUpdate = String(Boolean(available || relevantPending || ready));
   $("version-status").textContent = status;
   $("course-ready-icon").toggleAttribute(
     "hidden",
@@ -626,7 +654,9 @@ function connect() {
     }
   })().finally(() => {
     connecting = null;
+    render();
   });
+  render();
   return connecting;
 }
 async function remember() {

@@ -25,6 +25,22 @@ const symbols = {
 };
 const icon = (name) =>
   `<svg data-symbol="${name}" width="24" height="24" viewBox="${symbols[name].viewBox}" aria-hidden="true" focusable="false">${symbols[name].body}</svg>`;
+// Shared 15px, shape-and-colour status overlay. The separate update dot
+// remains an update notice, not a claim about the offline copy.
+const statusGlyphs = {
+  saved: icon("check"),
+  busy: '<svg viewBox="0 0 12 12"><path d="M6 1a5 5 0 1 1-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  neutral: '<svg viewBox="0 0 12 12"><path d="M3 6h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  unavailable: '<svg viewBox="0 0 12 12"><path d="M6 2v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="6" cy="10" r="1"/></svg>',
+  paused: '<svg viewBox="0 0 12 12"><path d="M4 2v8M8 2v8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+};
+const statusText = {
+  saved: "Verified offline copy ready.",
+  busy: "Preparing or checking offline access.",
+  neutral: "Not saved for offline use.",
+  unavailable: "Offline access unavailable or needs repair.",
+  paused: "Offline download paused.",
+};
 const set = (node, name, value) => {
   if (node.getAttribute(name) !== value) node.setAttribute(name, value);
 };
@@ -126,7 +142,7 @@ export function mountHeaderControls({ statusOnly = false } = {}) {
       });
     }
   };
-  function decorate(control, action, symbol, state = "none", description = "") {
+  function decorate(control, action, symbol, state = "none", description = "", update = false) {
     if (!control) return;
     for (const node of [...control.childNodes]) {
       if (node.nodeType === Node.TEXT_NODE && node.textContent.trim()) {
@@ -138,7 +154,7 @@ export function mountHeaderControls({ statusOnly = false } = {}) {
     }
     control.classList.add("lab-header-control");
     control.dataset.headerAction = action;
-    const visualKey = symbol + ":" + state;
+    const visualKey = symbol + ":" + state + ":" + update;
     let visual = control.querySelector(":scope > .lab-header-visual");
     if (!visual || visual.dataset.key !== visualKey) {
       visual?.remove();
@@ -148,11 +164,10 @@ export function mountHeaderControls({ statusOnly = false } = {}) {
       visual.dataset.key = visualKey;
       visual.innerHTML =
         icon(symbol) +
-        (state === "saved"
-          ? `<span class="lab-header-badge" data-badge="saved">${icon("check")}</span>`
-          : state === "update"
-            ? '<span class="lab-header-badge" data-badge="update"></span>'
-            : "");
+        (statusGlyphs[state]
+          ? `<span class="lab-header-badge" data-badge="${state}">${statusGlyphs[state]}</span>`
+          : "") +
+        (update ? '<span class="lab-header-badge" data-badge="update"></span>' : "");
       control.append(visual);
     }
     let caption = control.querySelector(":scope > .lab-header-label");
@@ -182,9 +197,31 @@ export function mountHeaderControls({ statusOnly = false } = {}) {
       "theme",
       resolved() === "dark" ? "light_mode" : "dark_mode",
     );
-    if (!statusOnly && document.getElementById("app-status-summary"))
-      set(offline, "aria-describedby", "app-status-summary offline-status");
-    const state = offline?.dataset.offlineState || "none";
+    const state = offline?.dataset.offlineState || (statusOnly ? "none" : "neutral");
+    const update = !statusOnly && offline?.dataset.offlineUpdate === "true";
+    if (!statusOnly && offline) {
+      let announcement = document.getElementById("offline-header-status");
+      if (!announcement) {
+        announcement = document.createElement("span");
+        announcement.id = "offline-header-status";
+        announcement.className = "lab-header-status";
+        announcement.setAttribute("role", "status");
+        offline.after(announcement);
+      }
+      const savedCopyText = {
+        current: statusText.saved,
+        other: "A different version is saved and ready to use offline.",
+        pending: "Verified offline copy ready after restarting.",
+      };
+      const copyText = state === "saved"
+        ? savedCopyText[offline.dataset.offlineCopy] || statusText.saved
+        : statusText[state] || "";
+      const paused = state === "saved" && offline.dataset.offlineTransferPaused === "true";
+      const message = copyText + (paused ? " Offline download paused." : "") +
+        (update ? " Course update available." : "");
+      if (announcement.textContent !== message) announcement.textContent = message;
+      set(offline, "aria-describedby", "offline-header-status app-status-summary offline-status");
+    }
     const description = statusOnly
       ? ""
       : ["app-status-summary", "offline-status"]
@@ -203,6 +240,7 @@ export function mountHeaderControls({ statusOnly = false } = {}) {
       statusOnly ? "info" : "cloud_download",
       state,
       description,
+      update,
     );
   }
   const observer = new MutationObserver(schedule);
@@ -212,7 +250,7 @@ export function mountHeaderControls({ statusOnly = false } = {}) {
       childList: true,
       characterData: true,
       attributes: true,
-      attributeFilter: ["data-offline-state", "aria-label", "title"],
+      attributeFilter: ["data-offline-state", "data-offline-update", "data-offline-copy", "data-offline-transfer-paused", "aria-label", "title"],
     });
   observer.observe(root, {
     attributes: true,

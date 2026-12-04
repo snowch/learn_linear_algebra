@@ -25,3 +25,26 @@ The shared [course design guide](https://github.com/snowch/cuda-python-lab/blob/
 records this rule. Validation covers the built header at 320, 390, 820 and 1440px
 in both themes, keyboard focus, modal opening/Escape, persistence and project-local
 asset requests. Functional checks do not establish learning effectiveness.
+
+## Compact offline status indicator
+
+Applied repository UX and offline guidance. The next action remains the
+existing Offline dialog; its real worker verification and transfer state
+drive the badge. Existing reading, runnable examples, local results and
+recovery are unchanged. The badge and status announcement do not add an
+action, a visible text row, or a keyboard stop. Online release notices
+remain distinct from verified current-copy readiness. Automated browser
+regression covers cancellation, real worker registration failure and first-save hash mismatch, retry, paused
+update, ready status, geometry at 320/360/390/820/1440px in both themes,
+reduced motion and keyboard operation. See offline-update-design.md for the
+permanent guideline. These functional checks do not establish learning
+effectiveness.
+
+### Prior-version readiness correction
+
+Real two-release verification keeps the earlier offline copy ready while the
+new online version fails byte verification or its update transfer pauses.
+The accessible status identifies which version remains usable. A fresh
+first-save interruption shows amber; terminal hash mismatch without a
+verified copy shows red; a genuine retry returns green. Existing execution
+and saved-work controls remain unchanged.
